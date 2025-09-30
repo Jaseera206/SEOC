@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SEO Analysis Report</title>
+    <style>
+        /* ===========================================
+           PROFESSIONAL PDF REPORT STYLES
+           =========================================== */
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', 'Helvetica', sans-serif;
+            font-size: 12pt;
+            line-height: 1.4;
+            color: #1f2937;
+            background: white;
+        }
+
+        /* Page setup */
+        @page {
+            size: A4;
+            margin: 0.75in;
+            @top-center {
+                content: "SEO Analysis Report";
+                font-size: 10pt;
+                color: #666;
+            }
+            @bottom-center {
+                content: "Page " counter(page) " of " counter(pages);
+                font-size: 10pt;
+                color: #666;
+            }
+        }
+
+        /* Page breaks */
+        .page-break {
+            page-break-before: always;
+            break-before: page;
+        }
+
+        .no-break {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        /* Headers */
+        h1 {
+            font-size: 24pt;
+            margin-bottom: 12pt;
+            border-bottom: 2pt solid #3b82f6;
+            padding-bottom: 6pt;
+            color: #1f2937;
+        }
+
+        h2 {
+            font-size: 18pt;
+            margin-top: 18pt;
+            margin-bottom: 9pt;
+            color: #3b82f6;
+        }
+
+        h3 {
+            font-size: 14pt;
+            margin-top: 12pt;
+            margin-bottom: 6pt;
+            color: #374151;
+        }
+
+        /* Content */
+        p {
+            margin-bottom: 6pt;
+            text-align: justify;
+        }
+
+        ul, ol {
+            margin-bottom: 12pt;
+            padding-left: 18pt;
+        }
+
+        li {
+            margin-bottom: 3pt;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 12pt;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        th, td {
+            border: 1pt solid #d1d5db;
+            padding: 6pt;
+            text-align: left;
+            font-size: 10pt;
+        }
+
+        th {
+            background-color: #f3f4f6;
+            font-weight: bold;
+            color: #1f2937;
+        }
+
+        /* Score displays */
+        .score-display {
+            font-size: 24pt;
+            font-weight: bold;
+            color: #3b82f6;
+            text-align: center;
+            margin: 12pt 0;
+        }
+
+        .score-circle {
+            display: inline-block;
+            width: 60pt;
+            height: 60pt;
+            border-radius: 50%;
+            background: #3b82f6;
+            color: white;
+            text-align: center;
+            line-height: 60pt;
+            font-size: 18pt;
+            font-weight: bold;
+            margin: 6pt;
+        }
+
+        /* Issue severity colors */
+        .critical {
+            border-left: 3pt solid #ef4444;
+            background-color: #fef2f2;
+            padding: 6pt;
+            margin-bottom: 6pt;
+        }
+
+        .warning {
+            border-left: 3pt solid #f59e0b;
+            background-color: #fffbeb;
+            padding: 6pt;
+            margin-bottom: 6pt;
+        }
+
+        .info {
+            border-left: 3pt solid #3b82f6;
+            background-color: #eff6ff;
+            padding: 6pt;
+            margin-bottom: 6pt;
+        }
+
+        /* Executive summary */
+        .executive-summary {
+            background-color: #f0f9ff;
+            border: 2pt solid #3b82f6;
+            padding: 12pt;
+            margin-bottom: 18pt;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        /* Charts and graphics */
+        .chart-container {
+            width: 100%;
+            height: 300px;
+            margin: 12pt 0;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        /* Code blocks */
+        code, pre {
+            font-family: 'Courier New', monospace;
+            background-color: #f3f4f6;
+            padding: 3pt;
+            border: 1pt solid #d1d5db;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        /* Links */
+        a {
+            color: #3b82f6;
+            text-decoration: underline;
+        }
+
+        /* Hide interactive elements */
+        button, .btn, .button {
+            display: none;
+        }
+
+        /* Grid to single column */
+        .grid {
+            display: block;
+        }
+
+        .grid > * {
+            width: 100%;
+            margin-bottom: 12pt;
+        }
+
+        /* Flex to block */
+        .flex {
+            display: block;
+        }
+
+        .flex > * {
+            margin-bottom: 6pt;
+        }
+    </style>
+</head>
+<body>
+    <!-- Cover Page -->
+    <div class="cover-page no-break">
+        <h1>SEO Analysis Report</h1>
+        <div class="score-display">Health Score: <span id="health-score">75</span>/100</div>
+        <p><strong>Website:</strong> <span id="website-url">https://example.com</span></p>
+        <p><strong>Analysis Date:</strong> <span id="analysis-date">December 29, 2024</span></p>
+        <p><strong>Report ID:</strong> <span id="report-id">SEO-2024-001</span></p>
+    </div>
+
+    <!-- Executive Summary -->
+    <div class="page-break"></div>
+    <div class="executive-summary no-break">
+        <h2>Executive Summary</h2>
+        <p>This comprehensive SEO analysis reveals a health score of <strong id="exec-summary-score">75/100</strong> for <strong id="exec-summary-url">example.com</strong>. The analysis identified <strong id="total-issues">12</strong> issues across various SEO categories, with <strong id="critical-issues">3</strong> critical issues requiring immediate attention.</p>
+        <p>Key recommendations include optimizing meta tags, improving page speed, and enhancing content structure to achieve better search engine rankings and user experience.</p>
+    </div>
+
+    <!-- Performance Overview -->
+    <div class="page-break"></div>
+    <h2>Performance Overview</h2>
+    <div class="score-circles">
+        <div class="score-circle" style="background: #10B981;">85</div>
+        <div class="score-circle" style="background: #F59E0B;">70</div>
+        <div class="score-circle" style="background: #3B82F6;">80</div>
+        <div class="score-circle" style="background: #EF4444;">65</div>
+    </div>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>Category</th>
+                <th>Score</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Meta Tags</td>
+                <td>80/100</td>
+                <td>Good</td>
+            </tr>
+            <tr>
+                <td>Page Speed</td>
+                <td>70/100</td>
+                <td>Needs Improvement</td>
+            </tr>
+            <tr>
+                <td>Content Optimization</td>
+                <td>85/100</td>
+                <td>Excellent</td>
+            </tr>
+            <tr>
+                <td>Technical SEO</td>
+                <td>75/100</td>
+                <td>Good</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- Issues Analysis -->
+    <div class="page-break"></div>
+    <h2>Issues Analysis</h2>
+    
+    <h3>Critical Issues (Immediate Action Required)</h3>
+    <div class="critical">
+        <h4>Missing Meta Description</h4>
+        <p>The website is missing a meta description tag, which is critical for SEO as meta descriptions appear in search results and directly impact click-through rates.</p>
+        <p><strong>Impact:</strong> 90%</p>
+    </div>
+
+    <div class="critical">
+        <h4>Slow Page Load Speed</h4>
+        <p>Page loading speed is significantly impacting user experience and SEO rankings. Current load time exceeds 3 seconds.</p>
+        <p><strong>Impact:</strong> 85%</p>
+    </div>
+
+    <h3>Warning Issues (Should Be Addressed)</h3>
+    <div class="warning">
+        <h4>Missing Alt Text on Images</h4>
+        <p>Several images are missing alt text, which affects both accessibility and SEO as search engines use alt text to understand image content.</p>
+        <p><strong>Impact:</strong> 75%</p>
+    </div>
+
+    <div class="warning">
+        <h4>Suboptimal Title Length</h4>
+        <p>The title tag is too long and may be truncated in search results. Optimal length is 50-60 characters.</p>
+        <p><strong>Impact:</strong> 65%</p>
+    </div>
+
+    <h3>Information Issues (Consider for Improvement)</h3>
+    <div class="info">
+        <h4>Missing Structured Data</h4>
+        <p>The website could benefit from structured data markup to help search engines better understand the content and enable rich snippets.</p>
+        <p><strong>Impact:</strong> 60%</p>
+    </div>
+
+    <!-- Recommendations -->
+    <div class="page-break"></div>
+    <h2>AI-Powered Recommendations</h2>
+    
+    <h3>1. Add Meta Description</h3>
+    <p>Create a compelling meta description that accurately describes your page content and encourages clicks from search results.</p>
+    <pre><code>&lt;meta name="description" content="Your compelling description here (150-160 characters)"&gt;</code></pre>
+    
+    <h3>2. Optimize Page Speed</h3>
+    <p>Implement the following optimizations to improve page load speed:</p>
+    <ul>
+        <li>Compress and optimize images</li>
+        <li>Minify CSS and JavaScript files</li>
+        <li>Enable browser caching</li>
+        <li>Use a Content Delivery Network (CDN)</li>
+    </ul>
+
+    <h3>3. Add Alt Text to Images</h3>
+    <p>Provide descriptive alt text for all images to improve accessibility and SEO.</p>
+    <pre><code>&lt;img src="image.jpg" alt="Descriptive text about the image"&gt;</code></pre>
+
+    <!-- Action Plan -->
+    <div class="page-break"></div>
+    <h2>Action Plan & Roadmap</h2>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>Priority</th>
+                <th>Action Item</th>
+                <th>Timeline</th>
+                <th>Expected Impact</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Critical</td>
+                <td>Add meta descriptions to all pages</td>
+                <td>1 week</td>
+                <td>High</td>
+            </tr>
+            <tr>
+                <td>Critical</td>
+                <td>Optimize page speed</td>
+                <td>2 weeks</td>
+                <td>High</td>
+            </tr>
+            <tr>
+                <td>High</td>
+                <td>Add alt text to images</td>
+                <td>1 week</td>
+                <td>Medium</td>
+            </tr>
+            <tr>
+                <td>Medium</td>
+                <td>Implement structured data</td>
+                <td>2 weeks</td>
+                <td>Medium</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- Technical Appendix -->
+    <div class="page-break"></div>
+    <h2>Technical Appendix</h2>
+    
+    <h3>Raw Analysis Data</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Metric</th>
+                <th>Value</th>
+                <th>Benchmark</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Page Load Time</td>
+                <td>3.2s</td>
+                <td>&lt;2s</td>
+            </tr>
+            <tr>
+                <td>Meta Description Length</td>
+                <td>0 characters</td>
+                <td>150-160 characters</td>
+            </tr>
+            <tr>
+                <td>Title Tag Length</td>
+                <td>85 characters</td>
+                <td>50-60 characters</td>
+            </tr>
+            <tr>
+                <td>Images without Alt Text</td>
+                <td>8 out of 12</td>
+                <td>0</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>Implementation Code Examples</h3>
+    <h4>Meta Description Implementation</h4>
+    <pre><code>&lt;meta name="description" content="Professional SEO analysis and optimization services. Get comprehensive website audits, keyword insights, and actionable recommendations to boost your search rankings and organic traffic."&gt;</code></pre>
+
+    <h4>Structured Data Implementation</h4>
+    <pre><code>&lt;script type="application/ld+json"&gt;
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "Your Website Name",
+  "description": "Your website description"
+}
+&lt;/script&gt;</code></pre>
+
+    <!-- Footer -->
+    <div class="page-break"></div>
+    <div style="text-align: center; font-size: 9pt; color: #666; margin-top: 24pt;">
+        <p>This report was generated by SEO Analysis Tool</p>
+        <p>For questions or support, contact: support@seoanalysis.com</p>
+        <p>Report generated on: <span id="generation-date">December 29, 2024</span></p>
+    </div>
+</body>
+</html>
+

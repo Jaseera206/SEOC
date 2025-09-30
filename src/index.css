@@ -1,0 +1,438 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===========================================
+   PDF OPTIMIZATION STYLES
+   =========================================== */
+
+/* Print-specific styles for high-quality PDF generation */
+@media print {
+  /* Reset and base styles for print */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body {
+    font-family: 'Arial', 'Helvetica', sans-serif !important;
+    font-size: 12pt !important;
+    line-height: 1.4 !important;
+    color: #000 !important;
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Page setup */
+  @page {
+    size: A4;
+    margin: 0.75in;
+    @top-center {
+      content: "SEO Analysis Report";
+      font-size: 10pt;
+      color: #666;
+    }
+    @bottom-center {
+      content: "Page " counter(page) " of " counter(pages);
+      font-size: 10pt;
+      color: #666;
+    }
+  }
+
+  /* Page breaks */
+  .page-break {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+
+  .page-break-after {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .no-break {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .avoid-break {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Headers and sections */
+  h1, h2, h3, h4, h5, h6 {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    color: #1f2937 !important;
+    font-weight: bold !important;
+  }
+
+  h1 {
+    font-size: 24pt !important;
+    margin-bottom: 12pt !important;
+    border-bottom: 2pt solid #3b82f6 !important;
+    padding-bottom: 6pt !important;
+  }
+
+  h2 {
+    font-size: 18pt !important;
+    margin-top: 18pt !important;
+    margin-bottom: 9pt !important;
+    color: #3b82f6 !important;
+  }
+
+  h3 {
+    font-size: 14pt !important;
+    margin-top: 12pt !important;
+    margin-bottom: 6pt !important;
+  }
+
+  /* Text and content */
+  p {
+    margin-bottom: 6pt !important;
+    text-align: justify !important;
+  }
+
+  ul, ol {
+    margin-bottom: 12pt !important;
+    padding-left: 18pt !important;
+  }
+
+  li {
+    margin-bottom: 3pt !important;
+  }
+
+  /* Tables */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin-bottom: 12pt !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  th, td {
+    border: 1pt solid #d1d5db !important;
+    padding: 6pt !important;
+    text-align: left !important;
+    font-size: 10pt !important;
+  }
+
+  th {
+    background-color: #f3f4f6 !important;
+    font-weight: bold !important;
+    color: #1f2937 !important;
+  }
+
+  /* Charts and graphics */
+  .chart, .graph, canvas, svg {
+    max-width: 100% !important;
+    height: auto !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    margin: 12pt 0 !important;
+  }
+
+  /* Score circles and visual elements */
+  .score-circle, .progress-bar, .metric-card {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Cards and containers */
+  .bg-white, .card, .container {
+    background: white !important;
+    border: 1pt solid #e5e7eb !important;
+    margin-bottom: 12pt !important;
+    padding: 12pt !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Hide elements that shouldn't be printed */
+  .no-print, .print-hidden {
+    display: none !important;
+  }
+
+  /* Show only print elements */
+  .print-only {
+    display: block !important;
+  }
+
+  /* Buttons and interactive elements */
+  button, .btn, .button {
+    display: none !important;
+  }
+
+  /* Links */
+  a {
+    color: #3b82f6 !important;
+    text-decoration: underline !important;
+  }
+
+  a[href]:after {
+    content: " (" attr(href) ")" !important;
+    font-size: 9pt !important;
+    color: #666 !important;
+  }
+
+  /* Code blocks */
+  code, pre {
+    font-family: 'Courier New', monospace !important;
+    background-color: #f3f4f6 !important;
+    padding: 3pt !important;
+    border: 1pt solid #d1d5db !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Lists and recommendations */
+  .recommendation, .issue-item, .suggestion {
+    margin-bottom: 9pt !important;
+    padding: 6pt !important;
+    border-left: 3pt solid #3b82f6 !important;
+    background-color: #f8fafc !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Critical issues */
+  .critical, .severity-critical {
+    border-left-color: #ef4444 !important;
+    background-color: #fef2f2 !important;
+  }
+
+  /* Warning issues */
+  .warning, .severity-warning {
+    border-left-color: #f59e0b !important;
+    background-color: #fffbeb !important;
+  }
+
+  /* Info issues */
+  .info, .severity-info {
+    border-left-color: #3b82f6 !important;
+    background-color: #eff6ff !important;
+  }
+
+  /* Executive summary */
+  .executive-summary {
+    background-color: #f0f9ff !important;
+    border: 2pt solid #3b82f6 !important;
+    padding: 12pt !important;
+    margin-bottom: 18pt !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Score displays */
+  .score-display, .health-score {
+    font-size: 24pt !important;
+    font-weight: bold !important;
+    color: #3b82f6 !important;
+    text-align: center !important;
+    margin: 12pt 0 !important;
+  }
+
+  /* Footer and header */
+  .report-footer, .report-header {
+    font-size: 9pt !important;
+    color: #666 !important;
+    text-align: center !important;
+  }
+
+  /* Grid layouts - convert to single column */
+  .grid {
+    display: block !important;
+  }
+
+  .grid > * {
+    width: 100% !important;
+    margin-bottom: 12pt !important;
+  }
+
+  /* Flex layouts */
+  .flex {
+    display: block !important;
+  }
+
+  .flex > * {
+    margin-bottom: 6pt !important;
+  }
+}
+
+/* ===========================================
+   PDF-SPECIFIC COMPONENT STYLES
+   =========================================== */
+
+/* Dashboard content for PDF */
+#dashboard-content {
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Chart containers for PDF */
+.chart-container, .graph-container {
+  width: 100% !important;
+  height: 300px !important;
+  margin: 12pt 0 !important;
+}
+
+/* Score cards for PDF */
+.score-card, .metric-card {
+  border: 1pt solid #e5e7eb !important;
+  border-radius: 6pt !important;
+  padding: 12pt !important;
+  margin-bottom: 12pt !important;
+  background: white !important;
+}
+
+/* Issue breakdown for PDF */
+.issue-breakdown {
+  margin-bottom: 18pt !important;
+}
+
+.issue-item {
+  border: 1pt solid #e5e7eb !important;
+  border-radius: 6pt !important;
+  padding: 9pt !important;
+  margin-bottom: 6pt !important;
+  background: white !important;
+}
+
+/* Recommendations for PDF */
+.recommendation-item {
+  border: 1pt solid #e5e7eb !important;
+  border-radius: 6pt !important;
+  padding: 9pt !important;
+  margin-bottom: 6pt !important;
+  background: #f8fafc !important;
+}
+
+/* Export panel for PDF */
+.export-panel {
+  border: 2pt solid #3b82f6 !important;
+  border-radius: 6pt !important;
+  padding: 12pt !important;
+  margin-top: 18pt !important;
+  background: #f0f9ff !important;
+}
+
+/* ===========================================
+   HIGH-QUALITY PDF OPTIMIZATIONS
+   =========================================== */
+
+/* Ensure high-quality rendering */
+* {
+  -webkit-font-smoothing: antialiased !important;
+  -moz-osx-font-smoothing: grayscale !important;
+}
+
+/* Chart and graph optimizations */
+canvas, svg {
+  image-rendering: -webkit-optimize-contrast !important;
+  image-rendering: crisp-edges !important;
+}
+
+/* Text rendering */
+body, p, div, span {
+  text-rendering: optimizeLegibility !important;
+}
+
+/* Image optimizations */
+img {
+  max-width: 100% !important;
+  height: auto !important;
+  image-rendering: -webkit-optimize-contrast !important;
+}
+
+/* ===========================================
+   PRINT-SPECIFIC UTILITIES
+   =========================================== */
+
+.print-break-before {
+  page-break-before: always !important;
+  break-before: page !important;
+}
+
+.print-break-after {
+  page-break-after: always !important;
+  break-after: page !important;
+}
+
+.print-break-inside-avoid {
+  page-break-inside: avoid !important;
+  break-inside: avoid !important;
+}
+
+.print-hidden {
+  display: none !important;
+}
+
+.print-only {
+  display: none !important;
+}
+
+@media print {
+  .print-only {
+    display: block !important;
+  }
+  
+  .print-hidden {
+    display: none !important;
+  }
+  
+  .analytics-section {
+    margin: 20px 0;
+    padding: 15px;
+    background: #f8f9fa;
+    border-radius: 8px;
+  }
+  
+  .tools-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 20px;
+    margin: 20px 0;
+  }
+  
+  .tool-category {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 8px;
+    border-left: 4px solid #007bff;
+  }
+  
+  .tool-category h4 {
+    margin-top: 0;
+    color: #007bff;
+  }
+  
+  .issue-details {
+    background: #f8f9fa;
+    padding: 15px;
+    margin: 15px 0;
+    border-radius: 8px;
+    border-left: 4px solid #dc3545;
+  }
+  
+  .recommendation-box {
+    background: #f8f9fa;
+    padding: 15px;
+    margin: 15px 0;
+    border-radius: 8px;
+    border-left: 4px solid #28a745;
+  }
+  
+  .success-box {
+    background: #d4edda;
+    border: 1px solid #c3e6cb;
+    color: #155724;
+    padding: 15px;
+    border-radius: 8px;
+    margin: 15px 0;
+  }
+}
