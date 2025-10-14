@@ -80,6 +80,12 @@ export const trafficSimulationService = {
    */
   async generateTrafficData(url: string, websiteContent?: any): Promise<SimulatedTrafficData> {
     try {
+      // Validate URL before processing
+      if (!url || !url.startsWith('http')) {
+        console.warn('Invalid URL provided to generateTrafficData:', url);
+        throw new Error('Invalid URL provided');
+      }
+      
       console.log(`🎯 Generating simulated traffic data for: ${url}`);
       
       // Step 1: Analyze domain characteristics
@@ -136,7 +142,14 @@ export const trafficSimulationService = {
    * Analyze domain characteristics for traffic estimation
    */
   async analyzeDomain(url: string): Promise<DomainMetrics> {
-    const domain = new URL(url).hostname.toLowerCase();
+    let domain = 'example.com';
+    try {
+      if (url && url.startsWith('http')) {
+        domain = new URL(url).hostname.toLowerCase();
+      }
+    } catch (error) {
+      console.warn('Invalid URL for domain analysis:', url);
+    }
     const domainHash = this.generateDomainHash(domain);
     const timestamp = Date.now();
     

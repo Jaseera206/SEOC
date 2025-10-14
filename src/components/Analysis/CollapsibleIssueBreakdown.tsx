@@ -106,8 +106,12 @@ export function CollapsibleIssueBreakdown({ issues, onIssueClick }: CollapsibleI
             >
               {/* Header */}
               <button
-                onClick={() => toggleCategory(category)}
-                className="w-full px-6 py-4 flex items-center justify-between hover:bg-white hover:bg-opacity-50 transition-colors duration-200"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  toggleCategory(category);
+                }}
+                className="w-full px-6 py-4 flex items-center justify-between hover:bg-white hover:bg-opacity-50 transition-colors duration-200 cursor-pointer"
               >
                 <div className="flex items-center">
                   <div className="bg-white bg-opacity-70 p-2 rounded-lg mr-3">
@@ -148,11 +152,15 @@ export function CollapsibleIssueBreakdown({ issues, onIssueClick }: CollapsibleI
                         return (
                           <motion.button
                             key={issue.id}
-                            onClick={() => onIssueClick(issue)}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              onIssueClick(issue);
+                            }}
                             initial={{ opacity: 0, x: -10 }}
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ duration: 0.3, delay: issueIndex * 0.05 }}
-                            className={`w-full text-left p-4 rounded-lg border transition-all duration-200 hover:shadow-md hover:scale-[1.02] ${severityColors[issue.severity]}`}
+                            className={`w-full text-left p-4 rounded-lg border transition-all duration-200 hover:shadow-md hover:scale-[1.02] cursor-pointer ${severityColors[issue.severity]}`}
                           >
                             <div className="flex items-start justify-between">
                               <div className="flex items-start flex-1">

@@ -317,3 +317,4 @@ export function SimulatedTrafficChart({ trafficData, type }: SimulatedTrafficCha
     </motion.div>
   );
 }
+

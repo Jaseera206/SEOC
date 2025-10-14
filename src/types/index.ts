@@ -35,6 +35,7 @@ export interface SEOIssue {
   description: string;
   impact: number;
   element?: string;
+  originalCode?: string;
 }
 
 export interface AISuggestion {
@@ -46,6 +47,24 @@ export interface AISuggestion {
   originalCode?: string;
   suggestedCode: string;
   explanation: string;
+}
+
+// Real Lighthouse data types
+export interface LighthouseMetrics {
+  firstContentfulPaint: number;
+  largestContentfulPaint: number;
+  cumulativeLayoutShift: number;
+  totalBlockingTime: number;
+  speedIndex: number;
+}
+
+export interface LighthouseOpportunity {
+  id: string;
+  title: string;
+  description: string;
+  score: number;
+  savings: number;
+  details: string;
 }
 
 export interface ExportData {

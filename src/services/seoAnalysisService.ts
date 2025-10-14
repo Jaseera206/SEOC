@@ -1,10 +1,10 @@
-import { lighthouseService } from './lighthouseService';
 import { googleAnalyticsService } from './googleAnalyticsService';
 import { auditStorageService } from './auditStorageService';
 import { analyticsStorageService } from './analyticsStorageService';
 import { generateSEOAnalysis, generateCodeFix } from '../config/gemini';
 import { seoSuggestionsService } from './seoSuggestionsService';
 import { seoInsightReportService } from './seoInsightReportService';
+import { netlifyLighthouseService, LighthouseResult } from './netlifyLighthouseService';
 import { SEOAnalysis, SEOIssue, AISuggestion } from '../types';
 
 // Website content fetching service
@@ -22,6 +22,11 @@ interface WebsiteContent {
 export const seoAnalysisService = {
   async analyzeWebsite(url: string, userId?: string, forceReAnalyze: boolean = false): Promise<SEOAnalysis> {
     try {
+      // Validate URL before processing
+      if (!url || !url.startsWith('http')) {
+        throw new Error('Invalid URL provided. Please enter a valid URL starting with http:// or https://');
+      }
+
       // Check for cached results if not forcing re-analysis
       if (!forceReAnalyze && userId) {
         const cachedAnalysis = await auditStorageService.getStoredAnalysis(userId, url);
@@ -33,17 +38,34 @@ export const seoAnalysisService = {
 
       console.log(`🔍 Starting fresh website analysis for: ${url}`);
 
-      // Step 1: Fetch actual website content with multiple strategies
-      console.log('📡 Fetching website content...');
-      const websiteContent = await this.fetchWebsiteContentWithFallback(url);
+      // Step 1: Try real Lighthouse analysis first
+      console.log('🚀 Attempting real Lighthouse analysis...');
+      let lighthouseResult: LighthouseResult | null = null;
+      let analysisData: any;
 
-      // Step 2: Generate unique analysis data based on actual content or URL characteristics
-      console.log('⚡ Generating website-specific analysis...');
-      const analysisData = await this.generateWebsiteSpecificAnalysis(url, websiteContent);
+      try {
+        lighthouseResult = await netlifyLighthouseService.analyzeWebsite(url);
+        console.log('✅ Real Lighthouse analysis successful!');
+        
+        // Step 2: Generate analysis data using real Lighthouse results
+        console.log('⚡ Processing real Lighthouse data...');
+        analysisData = await this.generateRealAnalysisData(url, lighthouseResult);
+        
+      } catch (lighthouseError) {
+        console.warn('⚠️ Real Lighthouse analysis failed, falling back to content analysis:', lighthouseError);
+        
+        // Fallback: Fetch website content for analysis
+        console.log('📡 Fetching website content for fallback analysis...');
+        const websiteContent = await this.fetchWebsiteContentWithFallback(url);
+
+        // Generate analysis data using website content
+        console.log('⚡ Generating fallback analysis with website content...');
+        analysisData = await this.generateWebsiteSpecificAnalysis(url, websiteContent);
+      }
 
       // Step 3: Generate AI suggestions with actual website context
       console.log('🤖 Generating AI suggestions with website context...');
-      const suggestions = await this.generateContextualAISuggestions(analysisData.issues, websiteContent);
+      const suggestions = await this.generateContextualAISuggestions(analysisData.issues, analysisData.websiteContent || {});
 
       // Step 4: Generate detailed suggestions and insight report
       const detailedSuggestions = seoSuggestionsService.generateDetailedSuggestions(analysisData.issues, url);
@@ -66,6 +88,7 @@ export const seoAnalysisService = {
         detailedSuggestions,
         insightReport
       };
+
 
       // Store results
       if (userId) {
@@ -262,9 +285,18 @@ export const seoAnalysisService = {
    * Generate intelligent fallback content based on URL analysis
    */
   generateIntelligentFallbackContent(url: string): WebsiteContent {
-    const urlObj = new URL(url);
-    const domain = urlObj.hostname.toLowerCase();
-    const path = urlObj.pathname;
+    // Safely parse URL
+    let domain = 'example.com';
+    let path = '/';
+    try {
+      if (url && url.startsWith('http')) {
+        const urlObj = new URL(url);
+        domain = urlObj.hostname.toLowerCase();
+        path = urlObj.pathname;
+      }
+    } catch (error) {
+      console.warn('Invalid URL for fallback content:', url);
+    }
     const urlHash = this.generateUrlHash(url);
     const timestamp = Date.now();
     
@@ -486,7 +518,66 @@ export const seoAnalysisService = {
   },
 
   /**
-   * Generate website-specific analysis data
+   * Generate real analysis data using Lighthouse results
+   */
+  async generateRealAnalysisData(url: string, lighthouseResult: LighthouseResult) {
+    console.log(`📊 Processing real Lighthouse data for: ${url}`);
+    
+    // Use real Lighthouse scores
+    const categoryScores = {
+      onPageScore: lighthouseResult.overallScore,
+      performance: lighthouseResult.scores.performance,
+      accessibility: lighthouseResult.scores.accessibility,
+      seo: lighthouseResult.scores.seo,
+      bestPractices: lighthouseResult.scores.bestPractices,
+      metaTags: lighthouseResult.scores.seo, // Use SEO score for meta tags
+      pageSpeed: lighthouseResult.scores.performance,
+      contentOptimization: lighthouseResult.scores.seo,
+      technicalSEO: lighthouseResult.scores.bestPractices
+    };
+
+    // Convert Lighthouse issues to our format
+    const issues: SEOIssue[] = lighthouseResult.issues.map((lighthouseIssue: any, index: number) => ({
+      id: `lighthouse-${lighthouseIssue.id}-${Date.now()}-${index}`,
+      category: lighthouseIssue.category,
+      severity: lighthouseIssue.severity,
+      title: lighthouseIssue.title,
+      description: lighthouseIssue.description,
+      impact: lighthouseIssue.score,
+      element: lighthouseIssue.element,
+      originalCode: lighthouseIssue.originalCode
+    }));
+
+    const overallScore = categoryScores.onPageScore;
+    
+    // Safely extract hostname for logging
+    let hostname = 'website';
+    try {
+      if (url && url.startsWith('http')) {
+        hostname = new URL(url).hostname;
+      }
+    } catch (error) {
+      console.warn('Invalid URL for logging:', url);
+    }
+    
+    console.log(`✅ Real analysis complete for ${hostname}:
+      - Overall Score: ${overallScore}/100 (from real Lighthouse)
+      - Performance: ${lighthouseResult.scores.performance}/100
+      - SEO: ${lighthouseResult.scores.seo}/100
+      - Accessibility: ${lighthouseResult.scores.accessibility}/100
+      - Issues Found: ${issues.length} (${lighthouseResult.issues.length} from Lighthouse)`);
+    
+    return {
+      url, // Add the URL to the analysis data
+      categoryScores,
+      overallScore,
+      issues,
+      websiteContent: null // No website content needed for real Lighthouse
+    };
+  },
+
+  /**
+   * Generate website-specific analysis data (legacy method for fallback)
    */
   async generateWebsiteSpecificAnalysis(url: string, websiteContent: WebsiteContent) {
     const urlHash = this.generateUrlHash(url);
@@ -510,7 +601,17 @@ export const seoAnalysisService = {
     
     categoryScores.onPageScore = overallScore;
     
-    console.log(`📊 Generated analysis for ${new URL(url).hostname}:
+    // Safely extract hostname for logging
+    let hostname = 'website';
+    try {
+      if (url && url.startsWith('http')) {
+        hostname = new URL(url).hostname;
+      }
+    } catch (error) {
+      console.warn('Invalid URL for logging:', url);
+    }
+    
+    console.log(`📊 Generated analysis for ${hostname}:
       - Overall Score: ${overallScore}/100
       - Issues Found: ${issues.length}
       - Content Fetched: ${websiteContent.fetchSuccess ? 'Yes' : 'No (Intelligent Fallback)'}
@@ -567,20 +668,27 @@ export const seoAnalysisService = {
         baseScores.contentOptimization -= 15;
       }
       
-      if (websiteContent.content.length > 800) {
+      if (websiteContent.content?.length > 800) {
         baseScores.contentOptimization += 15;
-      } else if (websiteContent.content.length < 300) {
+      } else if (!websiteContent.content || websiteContent.content.length < 300) {
         baseScores.contentOptimization -= 20;
       }
       
       // Accessibility adjustments
-      if (websiteContent.images.length > 0) {
+      if (websiteContent.images?.length > 0) {
         const altTextRatio = websiteContent.images.filter(img => img.alt && img.alt.trim()).length / websiteContent.images.length;
         baseScores.accessibility += (altTextRatio * 25) - 12.5;
       }
     } else {
       // Apply domain-specific adjustments for fallback content
-      const domain = new URL(websiteContent.url).hostname.toLowerCase();
+      let domain = 'example.com';
+      try {
+        if (websiteContent.url && websiteContent.url.startsWith('http')) {
+          domain = new URL(websiteContent.url).hostname.toLowerCase();
+        }
+      } catch (error) {
+        console.warn('Invalid URL for domain adjustment:', websiteContent.url);
+      }
       
       if (domain.includes('github.io') || domain.includes('netlify.app') || domain.includes('vercel.app')) {
         baseScores.performance += 15;
@@ -608,7 +716,15 @@ export const seoAnalysisService = {
    */
   generateContentBasedIssues(websiteContent: WebsiteContent, urlHash: number, timestamp: number): SEOIssue[] {
     const issues: SEOIssue[] = [];
-    const domain = new URL(websiteContent.url).hostname;
+    // Safely extract domain
+    let domain = 'website';
+    try {
+      if (websiteContent.url && websiteContent.url.startsWith('http')) {
+        domain = new URL(websiteContent.url).hostname;
+      }
+    } catch (error) {
+      console.warn('Invalid URL for content issues:', websiteContent.url);
+    }
     let issueCounter = 1;
     
     // Meta description issues
@@ -689,13 +805,13 @@ export const seoAnalysisService = {
     }
     
     // Content length issues
-    if (websiteContent.content.length < 300) {
+    if (!websiteContent.content || websiteContent.content.length < 300) {
       issues.push({
         id: `issue-${urlHash}-${timestamp}-${issueCounter++}`,
         category: 'keywords',
         severity: 'warning',
         title: 'Thin Content',
-        description: `The main content on ${domain} is only ${websiteContent.content.length} characters. Preview: "${websiteContent.content.substring(0, 100)}...". Search engines prefer pages with substantial content (300+ words) for better rankings.`,
+        description: `The main content on ${domain} is only ${websiteContent.content?.length || 0} characters. Preview: "${websiteContent.content?.substring(0, 100) || 'No content available'}...". Search engines prefer pages with substantial content (300+ words) for better rankings.`,
         impact: 70,
         element: 'Page content',
         originalCode: null
@@ -711,7 +827,7 @@ export const seoAnalysisService = {
         category: 'accessibility',
         severity: 'warning',
         title: 'Missing Alt Text on Images',
-        description: `${imagesWithoutAlt.length} out of ${websiteContent.images.length} images on ${domain} are missing alt text. Examples: ${exampleImages}. This affects both accessibility and SEO as search engines use alt text to understand image content.`,
+        description: `${imagesWithoutAlt.length} out of ${websiteContent.images?.length || 0} images on ${domain} are missing alt text. Examples: ${exampleImages}. This affects both accessibility and SEO as search engines use alt text to understand image content.`,
         impact: 75,
         element: '<img>',
         originalCode: null
@@ -823,9 +939,18 @@ export const seoAnalysisService = {
    * Create contextual prompt for Gemini AI
    */
   createContextualPrompt(issue: SEOIssue, websiteContent: WebsiteContent): string {
-    const domain = new URL(websiteContent.url).hostname;
+    // Safely extract domain from URL
+    let domain = 'unknown';
+    try {
+      if (websiteContent.url && websiteContent.url.startsWith('http')) {
+        domain = new URL(websiteContent.url).hostname;
+      }
+    } catch (error) {
+      console.warn('Invalid URL for domain extraction:', websiteContent.url);
+    }
+    
     const timestamp = Date.now();
-    const uniqueId = this.generateUrlHash(websiteContent.url);
+    const uniqueId = this.generateUrlHash(websiteContent.url || 'unknown');
     
     return `
 WEBSITE-SPECIFIC SEO ANALYSIS REQUEST
@@ -838,11 +963,11 @@ Content Fetch Status: ${websiteContent.fetchSuccess ? 'SUCCESS' : 'FALLBACK'}
 CURRENT WEBSITE STATE:
 - Title: "${websiteContent.title}"
 - Meta Description: ${websiteContent.metaDescription ? `"${websiteContent.metaDescription}"` : 'MISSING'}
-- Headings Found: ${websiteContent.headings.length} (${websiteContent.headings.slice(0, 3).join(', ')})
-- Content Length: ${websiteContent.content.length} characters
-- Content Preview: "${websiteContent.content.substring(0, 200)}..."
-- Images: ${websiteContent.images.length} total, ${websiteContent.images.filter(img => !img.alt).length} missing alt text
-- Links: ${websiteContent.links.length} found
+- Headings Found: ${websiteContent.headings?.length || 0} (${websiteContent.headings?.slice(0, 3).join(', ') || 'None'})
+- Content Length: ${websiteContent.content?.length || 0} characters
+- Content Preview: "${websiteContent.content?.substring(0, 200) || 'No content available'}..."
+- Images: ${websiteContent.images?.length || 0} total, ${websiteContent.images?.filter(img => !img.alt).length || 0} missing alt text
+- Links: ${websiteContent.links?.length || 0} found
 
 SPECIFIC SEO ISSUE TO RESOLVE:
 - Issue: ${issue.title}
@@ -883,7 +1008,7 @@ Please provide a JSON response with this exact structure:
         issueId: issue.id,
         type: suggestion.type || 'code-fix',
         title: suggestion.title || `AI Fix for ${issue.title}`,
-        description: suggestion.description || `Custom solution for ${new URL(websiteContent.url).hostname}`,
+        description: suggestion.description || `Custom solution for ${domain}`,
         suggestedCode: suggestion.suggestedCode || this.generateWebsiteSpecificCode(issue, websiteContent),
         explanation: suggestion.explanation || `This solution is specifically tailored for ${websiteContent.url} based on the current website content and structure.`,
         originalCode: issue.originalCode
@@ -897,8 +1022,17 @@ Please provide a JSON response with this exact structure:
    * Create enhanced fallback suggestion
    */
   createEnhancedFallbackSuggestion(issue: SEOIssue, websiteContent: WebsiteContent): AISuggestion {
-    const domain = new URL(websiteContent.url).hostname;
-    const siteName = domain.split('.')[0].replace(/[-_]/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    // Safely extract domain from URL
+    let domain = 'website';
+    let siteName = 'Website';
+    try {
+      if (websiteContent.url && websiteContent.url.startsWith('http')) {
+        domain = new URL(websiteContent.url).hostname;
+        siteName = domain.split('.')[0].replace(/[-_]/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+      }
+    } catch (error) {
+      console.warn('Invalid URL for fallback suggestion:', websiteContent.url);
+    }
     
     return {
       id: `enhanced-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -916,8 +1050,17 @@ Please provide a JSON response with this exact structure:
    * Generate website-specific code solutions
    */
   generateWebsiteSpecificCode(issue: SEOIssue, websiteContent: WebsiteContent): string {
-    const domain = new URL(websiteContent.url).hostname;
-    const siteName = domain.split('.')[0].replace(/[-_]/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    // Safely extract domain
+    let domain = 'website';
+    let siteName = 'Website';
+    try {
+      if (websiteContent.url && websiteContent.url.startsWith('http')) {
+        domain = new URL(websiteContent.url).hostname;
+        siteName = domain.split('.')[0].replace(/[-_]/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+      }
+    } catch (error) {
+      console.warn('Invalid URL for code generation:', websiteContent.url);
+    }
     
     const codeGenerators = {
       'Missing Meta Description': () => {
@@ -973,7 +1116,7 @@ Please provide a JSON response with this exact structure:
       'Thin Content': () => {
         return `<div class="content-section">
   <h2>Welcome to ${siteName}</h2>
-  <p>${websiteContent.content.substring(0, 200)}... At ${siteName}, we are committed to providing exceptional services that meet your unique requirements. Our experienced team brings expertise and dedication to every project.</p>
+  <p>${websiteContent.content?.substring(0, 200) || 'Welcome to our website'}... At ${siteName}, we are committed to providing exceptional services that meet your unique requirements. Our experienced team brings expertise and dedication to every project.</p>
   
   <h3>Why Choose ${siteName}</h3>
   <p>Our comprehensive approach ensures that you receive personalized solutions tailored to your specific needs. We pride ourselves on delivering results that exceed expectations while maintaining the highest standards of quality and professionalism.</p>

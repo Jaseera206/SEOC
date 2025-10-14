@@ -1,0 +1,796 @@
+/**
+ * RapidAPI On-Page SEO Optimization Score Service
+ * 
+ * This service integrates with RapidAPI's On-Page SEO API to provide
+ * professional-grade traditional SEO analysis with real scores and metrics.
+ */
+
+import { RAPIDAPI_CONFIG } from '../config/rapidapi';
+
+export interface RapidAPISEOResponse {
+  status: string;
+  time: string;
+  url: string;
+  seo_score_out_of_100: string;
+  meta_title: string;
+  meta_title_length: string;
+  meta_description: string;
+  meta_description_length: string;
+  meta_keywords: string;
+  meta_keywords_length: string;
+  tag_h1_count: string;
+  tag_h2_count: string;
+  tag_h3_count: string;
+  tag_h4_count: string;
+  tag_h5_count: string;
+  tag_h6_count: string;
+  total_images: string;
+  images_missing_alt: string;
+  total_links_on_page: string;
+  internal_links: string;
+  external_links: string;
+}
+
+export interface SEOAnalysisResult {
+  url: string;
+  timestamp: string;
+  overallScore: number;
+  scores: {
+    metaTags: number;
+    headingStructure: number;
+    imageOptimization: number;
+    linkStructure: number;
+  };
+  metrics: {
+    metaTitle: {
+      value: string;
+      length: number;
+      status: 'optimal' | 'warning' | 'error';
+      message: string;
+    };
+    metaDescription: {
+      value: string;
+      length: number;
+      status: 'optimal' | 'warning' | 'error';
+      message: string;
+    };
+    metaKeywords: {
+      value: string;
+      length: number;
+      status: 'optimal' | 'warning' | 'error';
+      message: string;
+    };
+    headings: {
+      h1: number;
+      h2: number;
+      h3: number;
+      h4: number;
+      h5: number;
+      h6: number;
+      status: 'optimal' | 'warning' | 'error';
+      message: string;
+    };
+    images: {
+      total: number;
+      missingAlt: number;
+      percentage: number;
+      status: 'optimal' | 'warning' | 'error';
+      message: string;
+    };
+    links: {
+      total: number;
+      internal: number;
+      external: number;
+      status: 'optimal' | 'warning' | 'error';
+      message: string;
+    };
+  };
+  recommendations: Array<{
+    category: string;
+    priority: 'high' | 'medium' | 'low';
+    issue: string;
+    recommendation: string;
+    impact: string;
+  }>;
+  confidence: {
+    level: 'HIGH' | 'MEDIUM' | 'LOW';
+    score: number;
+    method: string;
+    details: string;
+  };
+}
+
+class RapidAPISEOService {
+  private readonly API_URL = RAPIDAPI_CONFIG.API_URL;
+  private readonly API_KEY = RAPIDAPI_CONFIG.API_KEY;
+  private readonly API_HOST = RAPIDAPI_CONFIG.API_HOST;
+  private cache: Map<string, { data: SEOAnalysisResult; timestamp: number }> = new Map();
+  private readonly CACHE_DURATION = RAPIDAPI_CONFIG.CACHE_DURATION;
+  private lastRequestTime = 0;
+  private readonly MIN_REQUEST_INTERVAL = RAPIDAPI_CONFIG.MIN_REQUEST_INTERVAL;
+  private requestQueue: Array<() => Promise<any>> = [];
+  private isProcessingQueue = false;
+
+  constructor() {
+    console.log('🔑 RapidAPI Service Initialized:', {
+      hasEnvKey: !!import.meta.env.VITE_RAPIDAPI_KEY,
+      keyLength: this.API_KEY.length,
+      keyPreview: this.API_KEY.substring(0, 10) + '...',
+      source: import.meta.env.VITE_RAPIDAPI_KEY ? 'environment' : 'default'
+    });
+  }
+
+  /**
+   * Analyze a website using RapidAPI On-Page SEO service
+   */
+  async analyzeSEO(url: string): Promise<SEOAnalysisResult> {
+    try {
+      // Check cache first
+      const cached = this.getFromCache(url);
+      if (cached) {
+        console.log('📦 Returning cached SEO analysis for:', url);
+        return cached;
+      }
+
+      // Add request to queue for proper rate limiting
+      return new Promise((resolve, reject) => {
+        this.requestQueue.push(async () => {
+          try {
+            // Rate limiting: Ensure minimum time between requests
+            const now = Date.now();
+            const timeSinceLastRequest = now - this.lastRequestTime;
+            if (timeSinceLastRequest < this.MIN_REQUEST_INTERVAL) {
+              const waitTime = this.MIN_REQUEST_INTERVAL - timeSinceLastRequest;
+              console.log(`⏳ Rate limiting: waiting ${waitTime}ms before request`);
+              await new Promise(resolve => setTimeout(resolve, waitTime));
+            }
+
+            const result = await this.processRequest(url);
+            resolve(result);
+          } catch (error) {
+            reject(error);
+          }
+        });
+
+        this.processQueue();
+      });
+    } catch (error) {
+      console.error('❌ Error analyzing SEO:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Process the request queue with proper rate limiting
+   */
+  private async processQueue() {
+    if (this.isProcessingQueue || this.requestQueue.length === 0) {
+      return;
+    }
+
+    this.isProcessingQueue = true;
+
+    while (this.requestQueue.length > 0) {
+      const request = this.requestQueue.shift();
+      if (request) {
+        try {
+          await request();
+        } catch (error) {
+          console.error('❌ Queue request failed:', error);
+        }
+      }
+    }
+
+    this.isProcessingQueue = false;
+  }
+
+  /**
+   * Process individual request
+   */
+  private async processRequest(url: string): Promise<SEOAnalysisResult> {
+    console.log('🔍 Fetching SEO analysis from RapidAPI for:', url);
+    console.log('🔑 Using API Key:', this.API_KEY.substring(0, 10) + '...');
+
+    // Make API request with retry logic
+    const response = await this.makeAPIRequest(url, 3);
+
+    const data: RapidAPISEOResponse = await response.json();
+
+    if (data.status !== 'ok') {
+      throw new Error('API returned non-OK status');
+    }
+
+    // Transform API response to our format
+    const result = this.transformResponse(data);
+
+    // Cache the result
+    this.saveToCache(url, result);
+
+    console.log('✅ SEO analysis completed successfully');
+    return result;
+  }
+
+  /**
+   * Make API request with retry logic
+   */
+  private async makeAPIRequest(url: string, maxRetries: number = RAPIDAPI_CONFIG.MAX_RETRIES): Promise<Response> {
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        this.lastRequestTime = Date.now();
+        
+        console.log(`🚀 Making API request (attempt ${attempt}/${maxRetries})`);
+        
+        const response = await fetch(this.API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'x-rapidapi-host': this.API_HOST,
+            'x-rapidapi-key': this.API_KEY
+          },
+          body: `url=${encodeURIComponent(url)}`
+        });
+
+        console.log(`📊 API Response: ${response.status} ${response.statusText}`);
+
+        if (response.ok) {
+          return response;
+        }
+
+        if (response.status === 429) {
+          console.warn(`⚠️ Rate limit hit (attempt ${attempt}/${maxRetries})`);
+          if (attempt < maxRetries) {
+            // Much longer wait for 429 errors
+            const waitTime = Math.pow(2, attempt) * RAPIDAPI_CONFIG.RETRY_DELAY_BASE * 2; // Double the exponential backoff
+            console.log(`⏳ Waiting ${waitTime}ms before retry...`);
+            await new Promise(resolve => setTimeout(resolve, waitTime));
+            continue;
+          }
+        }
+
+        // Log response headers for debugging
+        const responseHeaders = Object.fromEntries(response.headers.entries());
+        console.error('❌ API Error Details:', {
+          status: response.status,
+          statusText: response.statusText,
+          headers: responseHeaders,
+          url: url
+        });
+
+        throw new Error(`API request failed: ${response.status} ${response.statusText}`);
+        
+      } catch (error) {
+        if (attempt === maxRetries) {
+          console.error('❌ Max retries exceeded for API request');
+          throw error;
+        }
+        console.warn(`⚠️ API request failed (attempt ${attempt}/${maxRetries}):`, error);
+        await new Promise(resolve => setTimeout(resolve, RAPIDAPI_CONFIG.RETRY_DELAY_BASE * attempt));
+      }
+    }
+    
+    throw new Error('Max retries exceeded');
+  }
+
+  /**
+   * Transform RapidAPI response to our SEOAnalysisResult format
+   */
+  private transformResponse(data: RapidAPISEOResponse): SEOAnalysisResult {
+    const overallScore = parseInt(data.seo_score_out_of_100);
+    
+    // Parse metrics
+    const metaTitleLength = parseInt(data.meta_title_length);
+    const metaDescLength = parseInt(data.meta_description_length);
+    const metaKeywordsLength = parseInt(data.meta_keywords_length);
+    
+    const h1Count = parseInt(data.tag_h1_count);
+    const h2Count = parseInt(data.tag_h2_count);
+    const h3Count = parseInt(data.tag_h3_count);
+    const h4Count = parseInt(data.tag_h4_count);
+    const h5Count = parseInt(data.tag_h5_count);
+    const h6Count = parseInt(data.tag_h6_count);
+    
+    const totalImages = parseInt(data.total_images);
+    const missingAlt = parseInt(data.images_missing_alt);
+    
+    const totalLinks = parseInt(data.total_links_on_page);
+    const internalLinks = parseInt(data.internal_links);
+    const externalLinks = parseInt(data.external_links);
+
+    // Calculate individual scores
+    const metaTagsScore = this.calculateMetaTagsScore(metaTitleLength, metaDescLength, metaKeywordsLength);
+    const headingScore = this.calculateHeadingScore(h1Count, h2Count, h3Count);
+    const imageScore = this.calculateImageScore(totalImages, missingAlt);
+    const linkScore = this.calculateLinkScore(totalLinks, internalLinks, externalLinks);
+
+    // Evaluate meta tags
+    const metaTitleStatus = this.evaluateMetaTitle(metaTitleLength);
+    const metaDescStatus = this.evaluateMetaDescription(metaDescLength);
+    const metaKeywordsStatus = this.evaluateMetaKeywords(metaKeywordsLength);
+    const headingStatus = this.evaluateHeadings(h1Count, h2Count);
+    const imageStatus = this.evaluateImages(totalImages, missingAlt);
+    const linkStatus = this.evaluateLinks(totalLinks, internalLinks, externalLinks);
+
+    // Generate recommendations
+    const recommendations = this.generateRecommendations({
+      metaTitleLength,
+      metaDescLength,
+      metaKeywordsLength,
+      h1Count,
+      h2Count,
+      totalImages,
+      missingAlt,
+      totalLinks,
+      internalLinks,
+      externalLinks,
+      overallScore
+    });
+
+    return {
+      url: data.url,
+      timestamp: data.time,
+      overallScore,
+      scores: {
+        metaTags: metaTagsScore,
+        headingStructure: headingScore,
+        imageOptimization: imageScore,
+        linkStructure: linkScore
+      },
+      metrics: {
+        metaTitle: {
+          value: data.meta_title,
+          length: metaTitleLength,
+          status: metaTitleStatus.status,
+          message: metaTitleStatus.message
+        },
+        metaDescription: {
+          value: data.meta_description,
+          length: metaDescLength,
+          status: metaDescStatus.status,
+          message: metaDescStatus.message
+        },
+        metaKeywords: {
+          value: data.meta_keywords,
+          length: metaKeywordsLength,
+          status: metaKeywordsStatus.status,
+          message: metaKeywordsStatus.message
+        },
+        headings: {
+          h1: h1Count,
+          h2: h2Count,
+          h3: h3Count,
+          h4: h4Count,
+          h5: h5Count,
+          h6: h6Count,
+          status: headingStatus.status,
+          message: headingStatus.message
+        },
+        images: {
+          total: totalImages,
+          missingAlt: missingAlt,
+          percentage: totalImages > 0 ? Math.round((missingAlt / totalImages) * 100) : 0,
+          status: imageStatus.status,
+          message: imageStatus.message
+        },
+        links: {
+          total: totalLinks,
+          internal: internalLinks,
+          external: externalLinks,
+          status: linkStatus.status,
+          message: linkStatus.message
+        }
+      },
+      recommendations,
+      confidence: {
+        level: 'HIGH',
+        score: 95,
+        method: 'RapidAPI Professional Analysis',
+        details: 'Real-time analysis using professional SEO API with comprehensive on-page metrics'
+      }
+    };
+  }
+
+  /**
+   * Calculate meta tags score
+   */
+  private calculateMetaTagsScore(titleLength: number, descLength: number, keywordsLength: number): number {
+    let score = 0;
+    
+    // Title score (0-40 points)
+    if (titleLength >= 30 && titleLength <= 60) score += 40;
+    else if (titleLength > 0 && titleLength < 30) score += 25;
+    else if (titleLength > 60 && titleLength <= 70) score += 30;
+    else if (titleLength > 70) score += 15;
+    
+    // Description score (0-40 points)
+    if (descLength >= 120 && descLength <= 160) score += 40;
+    else if (descLength > 0 && descLength < 120) score += 25;
+    else if (descLength > 160 && descLength <= 200) score += 30;
+    else if (descLength > 200) score += 15;
+    
+    // Keywords score (0-20 points) - optional but helpful
+    if (keywordsLength > 0) score += 20;
+    
+    return Math.round(score);
+  }
+
+  /**
+   * Calculate heading structure score
+   */
+  private calculateHeadingScore(h1: number, h2: number, h3: number): number {
+    let score = 0;
+    
+    // H1 score (0-50 points)
+    if (h1 === 1) score += 50;
+    else if (h1 === 0) score += 0;
+    else score += 25; // Multiple H1s
+    
+    // H2 score (0-30 points)
+    if (h2 >= 2 && h2 <= 6) score += 30;
+    else if (h2 === 1) score += 20;
+    else if (h2 > 6) score += 15;
+    
+    // H3 score (0-20 points)
+    if (h3 >= 1) score += 20;
+    
+    return Math.round(score);
+  }
+
+  /**
+   * Calculate image optimization score
+   */
+  private calculateImageScore(total: number, missingAlt: number): number {
+    if (total === 0) return 50; // No images, neutral score
+    
+    const withAlt = total - missingAlt;
+    const percentage = (withAlt / total) * 100;
+    
+    if (percentage === 100) return 100;
+    if (percentage >= 80) return 80;
+    if (percentage >= 60) return 60;
+    if (percentage >= 40) return 40;
+    return 20;
+  }
+
+  /**
+   * Calculate link structure score
+   */
+  private calculateLinkScore(total: number, internal: number, external: number): number {
+    if (total === 0) return 20; // Very few links is bad
+    
+    let score = 0;
+    
+    // Total links score (0-30 points)
+    if (total >= 10 && total <= 100) score += 30;
+    else if (total > 100) score += 20;
+    else score += 10;
+    
+    // Internal links score (0-40 points)
+    if (internal >= 5) score += 40;
+    else if (internal >= 2) score += 25;
+    else score += 10;
+    
+    // External links score (0-30 points)
+    if (external >= 2 && external <= 10) score += 30;
+    else if (external === 1) score += 20;
+    else if (external > 10) score += 15;
+    else score += 5;
+    
+    return Math.round(score);
+  }
+
+  /**
+   * Evaluate meta title
+   */
+  private evaluateMetaTitle(length: number): { status: 'optimal' | 'warning' | 'error'; message: string } {
+    if (length === 0) {
+      return { status: 'error', message: 'Missing meta title - Critical SEO issue' };
+    }
+    if (length < 30) {
+      return { status: 'warning', message: 'Title too short - Aim for 30-60 characters' };
+    }
+    if (length >= 30 && length <= 60) {
+      return { status: 'optimal', message: 'Title length is optimal for SEO' };
+    }
+    if (length > 60 && length <= 70) {
+      return { status: 'warning', message: 'Title slightly long - May be truncated in search results' };
+    }
+    return { status: 'error', message: 'Title too long - Will be truncated in search results' };
+  }
+
+  /**
+   * Evaluate meta description
+   */
+  private evaluateMetaDescription(length: number): { status: 'optimal' | 'warning' | 'error'; message: string } {
+    if (length === 0) {
+      return { status: 'error', message: 'Missing meta description - Important for click-through rate' };
+    }
+    if (length < 120) {
+      return { status: 'warning', message: 'Description too short - Aim for 120-160 characters' };
+    }
+    if (length >= 120 && length <= 160) {
+      return { status: 'optimal', message: 'Description length is optimal for SEO' };
+    }
+    if (length > 160 && length <= 200) {
+      return { status: 'warning', message: 'Description slightly long - May be truncated' };
+    }
+    return { status: 'error', message: 'Description too long - Will be truncated in search results' };
+  }
+
+  /**
+   * Evaluate meta keywords
+   */
+  private evaluateMetaKeywords(length: number): { status: 'optimal' | 'warning' | 'error'; message: string } {
+    if (length === 0) {
+      return { status: 'warning', message: 'Meta keywords not used - Optional but can help with internal organization' };
+    }
+    return { status: 'optimal', message: 'Meta keywords present - Good for internal organization' };
+  }
+
+  /**
+   * Evaluate headings
+   */
+  private evaluateHeadings(h1: number, h2: number): { status: 'optimal' | 'warning' | 'error'; message: string } {
+    if (h1 === 0) {
+      return { status: 'error', message: 'Missing H1 tag - Critical for SEO structure' };
+    }
+    if (h1 > 1) {
+      return { status: 'warning', message: 'Multiple H1 tags found - Use only one H1 per page' };
+    }
+    if (h2 === 0) {
+      return { status: 'warning', message: 'No H2 tags - Consider adding subheadings for better structure' };
+    }
+    return { status: 'optimal', message: 'Heading structure is well-organized' };
+  }
+
+  /**
+   * Evaluate images
+   */
+  private evaluateImages(total: number, missingAlt: number): { status: 'optimal' | 'warning' | 'error'; message: string } {
+    if (total === 0) {
+      return { status: 'warning', message: 'No images found - Consider adding visual content' };
+    }
+    if (missingAlt === 0) {
+      return { status: 'optimal', message: 'All images have alt text - Excellent for accessibility and SEO' };
+    }
+    const percentage = (missingAlt / total) * 100;
+    if (percentage <= 20) {
+      return { status: 'optimal', message: 'Most images have alt text - Good job!' };
+    }
+    if (percentage <= 50) {
+      return { status: 'warning', message: `${missingAlt} images missing alt text - Add for better accessibility` };
+    }
+    return { status: 'error', message: `${missingAlt} images missing alt text - Critical accessibility issue` };
+  }
+
+  /**
+   * Evaluate links
+   */
+  private evaluateLinks(total: number, internal: number, external: number): { status: 'optimal' | 'warning' | 'error'; message: string } {
+    if (total === 0) {
+      return { status: 'error', message: 'No links found - Add internal and external links' };
+    }
+    if (internal === 0) {
+      return { status: 'warning', message: 'No internal links - Add links to other pages on your site' };
+    }
+    if (external === 0) {
+      return { status: 'warning', message: 'No external links - Consider linking to authoritative sources' };
+    }
+    if (internal >= 5 && external >= 2) {
+      return { status: 'optimal', message: 'Good balance of internal and external links' };
+    }
+    return { status: 'warning', message: 'Link structure could be improved' };
+  }
+
+  /**
+   * Generate actionable recommendations
+   */
+  private generateRecommendations(metrics: any): Array<{
+    category: string;
+    priority: 'high' | 'medium' | 'low';
+    issue: string;
+    recommendation: string;
+    impact: string;
+  }> {
+    const recommendations = [];
+
+    // Meta title recommendations
+    if (metrics.metaTitleLength === 0) {
+      recommendations.push({
+        category: 'Meta Tags',
+        priority: 'high' as const,
+        issue: 'Missing Meta Title',
+        recommendation: 'Add a descriptive title tag (30-60 characters) that includes your primary keyword',
+        impact: 'Critical for search rankings and click-through rate'
+      });
+    } else if (metrics.metaTitleLength < 30) {
+      recommendations.push({
+        category: 'Meta Tags',
+        priority: 'medium' as const,
+        issue: 'Short Meta Title',
+        recommendation: 'Expand your title to 30-60 characters for optimal search visibility',
+        impact: 'Better utilization of search result space'
+      });
+    } else if (metrics.metaTitleLength > 60) {
+      recommendations.push({
+        category: 'Meta Tags',
+        priority: 'medium' as const,
+        issue: 'Long Meta Title',
+        recommendation: 'Shorten your title to 60 characters or less to avoid truncation',
+        impact: 'Prevents title cutoff in search results'
+      });
+    }
+
+    // Meta description recommendations
+    if (metrics.metaDescLength === 0) {
+      recommendations.push({
+        category: 'Meta Tags',
+        priority: 'high' as const,
+        issue: 'Missing Meta Description',
+        recommendation: 'Add a compelling meta description (120-160 characters) that summarizes your page content',
+        impact: 'Significantly improves click-through rate from search results'
+      });
+    } else if (metrics.metaDescLength < 120) {
+      recommendations.push({
+        category: 'Meta Tags',
+        priority: 'medium' as const,
+        issue: 'Short Meta Description',
+        recommendation: 'Expand your description to 120-160 characters for better search visibility',
+        impact: 'More persuasive search result snippet'
+      });
+    } else if (metrics.metaDescLength > 160) {
+      recommendations.push({
+        category: 'Meta Tags',
+        priority: 'low' as const,
+        issue: 'Long Meta Description',
+        recommendation: 'Shorten your description to 160 characters to avoid truncation',
+        impact: 'Ensures complete message in search results'
+      });
+    }
+
+    // H1 recommendations
+    if (metrics.h1Count === 0) {
+      recommendations.push({
+        category: 'Content Structure',
+        priority: 'high' as const,
+        issue: 'Missing H1 Tag',
+        recommendation: 'Add exactly one H1 tag containing your main keyword and page topic',
+        impact: 'Essential for SEO and content hierarchy'
+      });
+    } else if (metrics.h1Count > 1) {
+      recommendations.push({
+        category: 'Content Structure',
+        priority: 'medium' as const,
+        issue: 'Multiple H1 Tags',
+        recommendation: 'Use only one H1 tag per page - convert others to H2 or H3',
+        impact: 'Better content hierarchy and SEO structure'
+      });
+    }
+
+    // H2 recommendations
+    if (metrics.h2Count === 0) {
+      recommendations.push({
+        category: 'Content Structure',
+        priority: 'medium' as const,
+        issue: 'No H2 Tags',
+        recommendation: 'Add H2 subheadings to break up content and improve readability',
+        impact: 'Better user experience and content organization'
+      });
+    }
+
+    // Image alt text recommendations
+    if (metrics.missingAlt > 0) {
+      const percentage = (metrics.missingAlt / metrics.totalImages) * 100;
+      const priority = percentage > 50 ? 'high' : percentage > 20 ? 'medium' : 'low';
+      recommendations.push({
+        category: 'Images',
+        priority: priority as 'high' | 'medium' | 'low',
+        issue: `${metrics.missingAlt} Images Missing Alt Text`,
+        recommendation: 'Add descriptive alt text to all images for accessibility and SEO',
+        impact: 'Improves accessibility and helps search engines understand image content'
+      });
+    }
+
+    // Link recommendations
+    if (metrics.internalLinks === 0) {
+      recommendations.push({
+        category: 'Links',
+        priority: 'medium' as const,
+        issue: 'No Internal Links',
+        recommendation: 'Add links to other relevant pages on your website',
+        impact: 'Improves site navigation and distributes link equity'
+      });
+    } else if (metrics.internalLinks < 3) {
+      recommendations.push({
+        category: 'Links',
+        priority: 'low' as const,
+        issue: 'Few Internal Links',
+        recommendation: 'Add more internal links (aim for 5-10) to improve site structure',
+        impact: 'Better internal linking structure and user navigation'
+      });
+    }
+
+    if (metrics.externalLinks === 0) {
+      recommendations.push({
+        category: 'Links',
+        priority: 'low' as const,
+        issue: 'No External Links',
+        recommendation: 'Add 2-3 links to authoritative external sources where relevant',
+        impact: 'Shows research depth and improves content credibility'
+      });
+    }
+
+    // Overall score recommendations
+    if (metrics.overallScore < 50) {
+      recommendations.push({
+        category: 'Overall SEO',
+        priority: 'high' as const,
+        issue: 'Low SEO Score',
+        recommendation: 'Focus on fixing critical issues: meta tags, H1 tag, and content structure',
+        impact: 'Significant improvement in search visibility'
+      });
+    } else if (metrics.overallScore < 70) {
+      recommendations.push({
+        category: 'Overall SEO',
+        priority: 'medium' as const,
+        issue: 'Moderate SEO Score',
+        recommendation: 'Address remaining warnings to optimize your on-page SEO',
+        impact: 'Incremental improvements in search rankings'
+      });
+    } else if (metrics.overallScore >= 70 && recommendations.length === 0) {
+      recommendations.push({
+        category: 'Overall SEO',
+        priority: 'low' as const,
+        issue: 'Good SEO Foundation',
+        recommendation: 'Continue monitoring and updating content regularly for best results',
+        impact: 'Maintain strong search visibility'
+      });
+    }
+
+    // Sort by priority
+    const priorityOrder = { high: 0, medium: 1, low: 2 };
+    recommendations.sort((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority]);
+
+    return recommendations;
+  }
+
+  /**
+   * Get cached result if available and not expired
+   */
+  private getFromCache(url: string): SEOAnalysisResult | null {
+    const cached = this.cache.get(url);
+    if (!cached) return null;
+
+    const now = Date.now();
+    if (now - cached.timestamp > this.CACHE_DURATION) {
+      this.cache.delete(url);
+      return null;
+    }
+
+    return cached.data;
+  }
+
+  /**
+   * Save result to cache
+   */
+  private saveToCache(url: string, data: SEOAnalysisResult): void {
+    this.cache.set(url, {
+      data,
+      timestamp: Date.now()
+    });
+  }
+
+  /**
+   * Clear cache for a specific URL or all
+   */
+  clearCache(url?: string): void {
+    if (url) {
+      this.cache.delete(url);
+    } else {
+      this.cache.clear();
+    }
+  }
+}
+
+// Export singleton instance
+export const rapidApiSeoService = new RapidAPISEOService();
+

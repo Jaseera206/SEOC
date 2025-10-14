@@ -24,6 +24,11 @@ export function SimulatedTrafficDashboard({ url }: SimulatedTrafficDashboardProp
 
   useEffect(() => {
     const generateTrafficData = async () => {
+      if (!url || !url.startsWith('http')) {
+        console.warn('Invalid URL for traffic simulation:', url);
+        return;
+      }
+      
       setLoading(true);
       try {
         const data = await trafficSimulationService.generateTrafficData(url);

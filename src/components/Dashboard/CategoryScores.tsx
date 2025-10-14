@@ -3,12 +3,16 @@ import { motion } from 'framer-motion';
 import { Tag, Zap, FileText, Settings, TrendingUp } from 'lucide-react';
 
 interface CategoryScoresProps {
-  categoryScores: {
-    metaTags: number;
-    pageSpeed: number;
-    contentOptimization: number;
-    technicalSEO: number;
-    performance: number;
+  categoryScores?: {
+    metaTags?: number;
+    pageSpeed?: number;
+    contentOptimization?: number;
+    technicalSEO?: number;
+    performance?: number;
+    onPageScore?: number;
+    accessibility?: number;
+    seo?: number;
+    bestPractices?: number;
   };
 }
 
@@ -63,6 +67,15 @@ const getProgressColor = (score: number) => {
 };
 
 export function CategoryScores({ categoryScores }: CategoryScoresProps) {
+  // Provide fallback data if categoryScores is undefined
+  const safeCategoryScores = categoryScores || {
+    metaTags: 0,
+    pageSpeed: 0,
+    contentOptimization: 0,
+    technicalSEO: 0,
+    performance: 0
+  };
+
   return (
     <motion.div 
       initial={{ opacity: 0, y: 20 }}
@@ -77,7 +90,7 @@ export function CategoryScores({ categoryScores }: CategoryScoresProps) {
 
       <div className="space-y-6">
         {categories.map((category, index) => {
-          const score = categoryScores[category.key as keyof typeof categoryScores];
+          const score = safeCategoryScores[category.key as keyof typeof safeCategoryScores] || 0;
           const IconComponent = category.icon;
           
           return (

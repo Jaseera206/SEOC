@@ -33,7 +33,21 @@ const deviceConfigs = {
 export function DevicePreview({ url }: DevicePreviewProps) {
   const [selectedDevice, setSelectedDevice] = useState<DeviceType>('desktop');
   const [loading, setLoading] = useState(true);
+  const [iframeError, setIframeError] = useState(false);
   const { user } = useAuth();
+
+  // Check if the URL is from a domain that typically blocks iframe embedding
+  const isBlockedDomain = (url: string) => {
+    const blockedDomains = ['google.com', 'facebook.com', 'twitter.com', 'instagram.com', 'linkedin.com', 'youtube.com'];
+    try {
+      const domain = new URL(url).hostname.toLowerCase();
+      return blockedDomains.some(blocked => domain.includes(blocked));
+    } catch {
+      return false;
+    }
+  };
+
+  const isDomainBlocked = isBlockedDomain(url);
 
   useEffect(() => {
     // Load saved device preference
@@ -47,7 +61,13 @@ export function DevicePreview({ url }: DevicePreviewProps) {
     };
 
     loadDevicePreference();
-  }, [user]);
+    
+    // Set iframe error immediately for blocked domains
+    if (isDomainBlocked) {
+      setIframeError(true);
+      setLoading(false);
+    }
+  }, [user, isDomainBlocked]);
 
   const handleDeviceChange = async (device: DeviceType) => {
     setSelectedDevice(device);
@@ -119,13 +139,41 @@ export function DevicePreview({ url }: DevicePreviewProps) {
               </div>
             )}
             
-            <iframe
-              src={url}
-              className="w-full h-full border-0"
-              title={`${config.label} preview of ${url}`}
-              onLoad={() => setLoading(false)}
-              sandbox="allow-scripts allow-same-origin"
-            />
+            {!iframeError && !isDomainBlocked ? (
+              <iframe
+                src={url}
+                className="w-full h-full border-0"
+                title={`${config.label} preview of ${url}`}
+                onLoad={() => setLoading(false)}
+                onError={() => setIframeError(true)}
+                sandbox="allow-scripts allow-same-origin"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center bg-gray-100 border-2 border-dashed border-gray-300 rounded-lg">
+                <div className="text-center p-6">
+                  <div className="text-gray-400 mb-4">
+                    <svg className="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">Preview Not Available</h3>
+                  <p className="text-sm text-gray-600 mb-4">
+                    {isDomainBlocked 
+                      ? "This website blocks iframe embedding for security reasons."
+                      : "This website cannot be displayed in a preview frame due to security restrictions."
+                    }
+                  </p>
+                  <a 
+                    href={url} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    Open in New Tab
+                  </a>
+                </div>
+              </div>
+            )}
           </motion.div>
         </div>
         
